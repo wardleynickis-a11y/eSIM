@@ -1,0 +1,206 @@
+import json
+import time
+
+# --- Simulation of External, Secure Billing System ---
+
+class BillingProcessor:
+    """
+    Simulates a secure, external billing service that handles authorized transactions.
+    In a real system, this would be a secure API endpoint for the Mobile Network Operator.
+    """
+    @staticmethod
+    def authorized_deduct(account_id, amount, description):
+        """Simulates processing a financial transaction."""
+        if amount <= 0:
+            print("❌ Billing Error: Invalid amount.")
+            return False
+        
+        # Simulation: Assume transaction is successful after a security delay
+        print(f"\n[BILLING SYSTEM] Deducting ${amount:.2f} from account {account_id} for '{description}'...")
+        # time.sleep(0.5) # Simulate API latency
+        print(f"[BILLING SYSTEM] ✅ Deduction successful. Transaction ID: {int(time.time())}")
+        return True
+
+# --- Simulation of Authorized Persistence (Database State) ---
+# Note: In a real app, this would use Firestore/Cloud Storage with user authentication.
+PROFILE_DATABASE = {}
+
+class ESimProfile:
+    """
+    A class to simulate the state of a digital SIM profile on a device,
+    including authorized persistence and premium feature management.
+    """
+
+    # Constants for simulation
+    PREMIUM_COST = 9.99
+    
+    def __init__(self, carrier_name, iccid, owner_account_id, data_limit_gb=5.0):
+        """
+        Initializes a new eSIM profile.
+        :param owner_account_id: The authorized account ID for billing.
+        """
+        # --- Unique and Secure Identifiers (Simulated Secure Element Data) ---
+        self.iccid = iccid 
+        self._imsi = "310410123456789"  
+        self.owner_account_id = owner_account_id
+        
+        # --- Profile Status and Information ---
+        self.carrier = carrier_name
+        self.is_active = False
+        self.data_remaining_gb = data_limit_gb
+        self.initial_data_limit = data_limit_gb
+        self.is_premium = False # Flag for premium features
+
+    def save_state(self):
+        """
+        Simulates saving the profile state to an authorized, secure database.
+        This ensures persistence across reboots or re-installs for this specific profile.
+        """
+        state = {
+            "iccid": self.iccid,
+            "carrier": self.carrier,
+            "is_active": self.is_active,
+            "data_remaining_gb": self.data_remaining_gb,
+            "is_premium": self.is_premium
+        }
+        global PROFILE_DATABASE
+        PROFILE_DATABASE[self.iccid] = json.dumps(state)
+        print(f"\n[PERSISTENCE] State saved successfully for {self.carrier}.")
+
+    def load_state(self):
+        """
+        Simulates loading the last saved authorized profile state.
+        """
+        global PROFILE_DATABASE
+        if self.iccid in PROFILE_DATABASE:
+            state = json.loads(PROFILE_DATABASE[self.iccid])
+            self.is_active = state["is_active"]
+            self.data_remaining_gb = state["data_remaining_gb"]
+            self.is_premium = state["is_premium"]
+            print(f"\n[PERSISTENCE] State loaded for {self.carrier}. Status: {'Active' if self.is_active else 'Inactive'}.")
+            return True
+        print(f"\n[PERSISTENCE] No saved state found for {self.carrier}.")
+        return False
+
+    def activate(self, activation_code):
+        """
+        Simulates the Remote SIM Provisioning (RSP) activation process.
+        """
+        print(f"\nAttempting to activate profile for {self.carrier}...")
+        if activation_code == "RSP-CODE-42":
+            self.is_active = True
+            print(f"✅ Activation successful! {self.carrier} profile is now active.")
+            self.save_state() # Save state upon successful activation
+        else:
+            print("❌ Activation failed. Invalid or expired code.")
+
+    def deactivate(self):
+        """
+        Deactivates the current profile and saves the inactive state.
+        """
+        if self.is_active:
+            self.is_active = False
+            self.data_remaining_gb = self.initial_data_limit 
+            print(f"🛑 {self.carrier} profile has been successfully deactivated and cleared.")
+            self.save_state() # Save state upon deactivation
+        else:
+            print(f"Profile for {self.carrier} is already inactive.")
+
+    # --- Premium Feature Implementation ---
+    def purchase_premium_package(self):
+        """
+        Simulates purchasing a premium feature with auto-deduction.
+        """
+        if self.is_premium:
+            print("⚠️ Premium features are already active!")
+            return
+
+        print(f"\nRequesting premium feature purchase for ${self.PREMIUM_COST:.2f}...")
+        
+        # Auto-deduct from the authorized owner account
+        if BillingProcessor.authorized_deduct(self.owner_account_id, self.PREMIUM_COST, "eSIM Premium Feature Unlock"):
+            self.is_premium = True
+            self.save_state() # Persist the premium status
+            print("🌟 PREMIUM UNLOCKED! Enjoy all premium features.")
+        else:
+            print("❌ Purchase failed. Billing issue.")
+
+    def use_premium_feature(self):
+        """
+        Simulates using a feature only available to premium users.
+        """
+        if not self.is_active:
+            print("⚠️ Profile must be active to use any feature.")
+            return
+
+        if self.is_premium:
+            print("✨ SUCCESS: You are using the premium 5G High-Priority Routing feature.")
+        else:
+            print("🔒 Access denied. This feature requires the premium package.")
+
+    def use_data(self, usage_gb):
+        """
+        Simulates data usage against the plan limit.
+        """
+        if not self.is_active:
+            print("⚠️ Cannot use data. Profile is inactive.")
+            return
+
+        if self.data_remaining_gb >= usage_gb:
+            self.data_remaining_gb -= usage_gb
+            print(f"Used {usage_gb} GB. {self.data_remaining_gb:.2f} GB remaining.")
+        else:
+            print(f"🚨 Data limit exceeded! Cannot use {usage_gb} GB.")
+
+    def get_status(self):
+        """
+        Prints the current status of the eSIM profile.
+        """
+        status = "ACTIVE" if self.is_active else "INACTIVE"
+        premium_status = "YES" if self.is_premium else "NO"
+        print("\n--- eSIM Profile Status ---")
+        print(f"Carrier: {self.carrier}")
+        print(f"ICCID: {self.iccid}")
+        print(f"Owner Account: {self.owner_account_id}")
+        print(f"Status: **{status}**")
+        print(f"Premium Features: **{premium_status}**")
+        if self.is_active:
+            print(f"Data Left: {self.data_remaining_gb:.2f} GB / {self.initial_data_limit:.2f} GB")
+        print("---------------------------\n")
+
+# --- Example Usage Demonstrating Persistence and Premium Features ---
+
+OWNER_ID = "USER_ABC_987"
+
+# 1. Setup - Create and activate a profile
+print("--- STAGE 1: INITIAL SETUP AND PREMIUM PURCHASE ---")
+my_esim = ESimProfile(carrier_name="GlobalConnect", iccid="8900000001000000001", owner_account_id=OWNER_ID)
+my_esim.get_status()
+my_esim.activate(activation_code="RSP-CODE-42")
+my_esim.use_data(usage_gb=1.0)
+
+# 2. Purchase and use premium feature
+my_esim.use_premium_feature() # Should be denied
+my_esim.purchase_premium_package()
+my_esim.use_premium_feature() # Should now be granted
+
+# 3. Simulate "catastrophe" (program crash/reboot/deletion)
+print("\n" + "="*50)
+print("--- STAGE 2: SIMULATING SYSTEM REBOOT/RE-INSTALL ---")
+print("= The ESimProfile object is deleted from memory. =")
+print("="*50)
+
+# Delete the instance to simulate a crash/deletion
+del my_esim
+
+# 4. Re-initialize and load persistent state
+my_esim_restored = ESimProfile(carrier_name="GlobalConnect", iccid="8900000001000000001", owner_account_id=OWNER_ID)
+my_esim_restored.load_state()
+
+# 5. Verify persistence
+print("\n--- STAGE 3: VERIFYING RESTORED STATE ---")
+my_esim_restored.get_status()
+my_esim_restored.use_premium_feature()
+my_esim_restored.use_data(usage_gb=0.5) # Continue using data from the persistent state
+
+
